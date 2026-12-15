@@ -32,7 +32,7 @@ from pathlib import Path
 
 import numpy as np
 import requests
-from eccodes import codes_get, codes_get_values, codes_grib_new_from_file, codes_release
+from eccodes import codes_get, codes_get_long, codes_get_values, codes_grib_new_from_file, codes_release
 
 LOGGER = logging.getLogger("arpege.europe")
 USER_AGENT = "alertes-meteo.com/arpege-europe/1.0.0"
@@ -157,15 +157,16 @@ def crop(gid: int) -> np.ndarray:
 
 def read_message(gid: int) -> tuple[str, int, int] | None:
     """(champ, début de période, échéance) du message, None s'il ne sert pas."""
-    discipline = codes_get(gid, "discipline")
-    category = codes_get(gid, "parameterCategory")
-    number = codes_get(gid, "parameterNumber")
-    surface = codes_get(gid, "typeOfFirstFixedSurface")
+    # Entiers explicites : « typeOfFirstFixedSurface » renvoie sinon une abréviation (« sfc »).
+    discipline = codes_get_long(gid, "discipline")
+    category = codes_get_long(gid, "parameterCategory")
+    number = codes_get_long(gid, "parameterNumber")
+    surface = codes_get_long(gid, "typeOfFirstFixedSurface")
     end = int(codes_get(gid, "endStep"))
     start = int(codes_get(gid, "startStep"))
     if (discipline, category, number, surface) == (0, 3, 1, 101):
         return "pression", start, end
-    if (discipline, category, number, surface) == (0, 0, 0, 103) and codes_get(gid, "level") == 2:
+    if (discipline, category, number, surface) == (0, 0, 0, 103) and codes_get_long(gid, "level") == 2:
         return "temperature", start, end
     if (discipline, category, number) == (0, 1, 52) and surface == 1:
         return "pluie_cumul", start, end
