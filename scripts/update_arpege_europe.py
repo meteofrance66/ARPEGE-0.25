@@ -172,6 +172,17 @@ def read_message(gid: int) -> tuple[str, int, int] | None:
     return None
 
 
+def describe(gid: int) -> str:
+    keys = ("discipline", "parameterCategory", "parameterNumber", "typeOfFirstFixedSurface", "level", "startStep", "endStep", "shortName")
+    out = []
+    for key in keys:
+        try:
+            out.append(str(codes_get(gid, key)))
+        except Exception as error:  # noqa: BLE001
+            out.append(f"?{type(error).__name__}")
+    return "/".join(out)
+
+
 def to_mercator(values: np.ndarray) -> np.ndarray:
     rows = (ROW_LATS - BOUNDS["south"]) / STEP
     r0 = np.clip(np.floor(rows).astype(int), 0, values.shape[0] - 2)
@@ -200,6 +211,7 @@ def build(session: requests.Session, run_text: str, spans: dict[tuple[int, int],
     wanted = {h for h in LEADS if h <= hours}
     fields: dict[int, dict[str, np.ndarray]] = {h: {} for h in wanted}
     cumulative: dict[int, np.ndarray] = {}
+    seen: list[str] = []
     with tempfile.TemporaryDirectory() as work:
         for (start, end), item in sorted(spans.items()):
             if start > hours:
@@ -213,6 +225,8 @@ def build(session: requests.Session, run_text: str, spans: dict[tuple[int, int],
                     if gid is None:
                         break
                     try:
+                        if len(seen) < 40:
+                            seen.append(describe(gid))
                         info = read_message(gid)
                         if info is None:
                             continue
@@ -231,6 +245,7 @@ def build(session: requests.Session, run_text: str, spans: dict[tuple[int, int],
     for lead in sorted(wanted):
         f = fields[lead]
         if "pression" not in f:
+            LOGGER.error("Premiers messages lus : %s", " | ".join(seen))
             raise RuntimeError(f"Pression absente de l'échéance +{lead} h")
         if previous is not None and lead in cumulative and previous in cumulative:
             f["pluie_1h"] = np.maximum(0.0, cumulative[lead] - cumulative[previous])
