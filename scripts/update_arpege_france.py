@@ -60,7 +60,7 @@ except ImportError:  # pragma: no cover - modules toujours livrés ensemble
 
 
 LOGGER = logging.getLogger("arpege.france")
-PIPELINE_VERSION = "1.0.2"
+PIPELINE_VERSION = "1.0.3"
 GRAVITY_MS2 = 9.80665
 # Niveaux isobares réellement présents dans le paquet IP1 (100 à 1000 hPa,
 # vérifié le 08/09/2026 sur un fichier réel) : on ne retient que ceux utiles
@@ -874,6 +874,11 @@ def message_field(gid: int) -> str | None:
         "max_10nfg": "gust_v_ms",
         "CAPE_INS": "cape_jkg",
         "sp": "surface_pressure_pa",
+        # Pression au niveau de la mer calculée par le modèle (paquet SP1, typeOfLevel
+        # meanSea), vérifiée le 21/12/2026 sur un SP1 réel. Préférée à la réduction
+        # maison (voir transform_step) : le champ « h » n'est pas l'orographie qui a
+        # servi à calculer « sp », et la réduction donnait jusqu'à +20 hPa en montagne.
+        "prmsl": "msl_pressure_pa",
         "lcc": "cloud_low_pct",
         "mcc": "cloud_mid_pct",
         "hcc": "cloud_high_pct",
@@ -1470,6 +1475,10 @@ def transform_step(
         / (287.05 * (temperature_kelvin + 0.00325 * np.maximum(altitude, 0.0)))
     )
     pressure[~np.isfinite(surface_pressure) | ~np.isfinite(temperature)] = np.nan
+    # Pression mer du modèle (prmsl) quand elle est publiée ; la réduction
+    # ci-dessus ne sert plus que de secours (source API, ancien fichier).
+    model_msl = array_like(raw, "msl_pressure_pa", shape) / 100.0
+    pressure = np.where(np.isfinite(model_msl), model_msl, pressure)
     pressure = np.clip(pressure, 850, 1085)
 
     condition = np.zeros(shape, dtype=np.int16)
