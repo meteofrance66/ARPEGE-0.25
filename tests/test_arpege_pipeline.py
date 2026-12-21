@@ -166,6 +166,22 @@ class ArpegePipelineTests(unittest.TestCase):
         finally:
             eccodes.codes_release(gid)
 
+    def test_model_msl_pressure_preferred(self) -> None:
+        # La pression mer du modèle (prmsl) l'emporte sur la réduction maison,
+        # qui reste le secours quand prmsl manque (NaN).
+        shape = (2,)
+        altitude = np.asarray([874.0, 874.0])
+        raw = {
+            "temperature_k": np.asarray([280.0, 280.0]),
+            "wind_u_ms": np.asarray([1.0, 1.0]),
+            "wind_v_ms": np.asarray([1.0, 1.0]),
+            "surface_pressure_pa": np.asarray([93000.0, 93000.0]),
+            "msl_pressure_pa": np.asarray([101150.0, np.nan]),
+        }
+        transformed, _ = transform_step(raw, altitude, {}, 1)
+        self.assertEqual(float(transformed["pressure_hpa"][0]), 1012.0)
+        self.assertGreater(float(transformed["pressure_hpa"][1]), 1030.0)
+
     def test_accumulations_and_derived_pressure(self) -> None:
         shape = (2,)
         altitude = np.asarray([0.0, 500.0])
