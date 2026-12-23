@@ -3,10 +3,9 @@ name: Mise à jour ARPEGE 0.25
 on:
   workflow_dispatch:
   schedule:
-    # ARPEGE n'est republié que 4x/jour (00/06/12/18 UTC) contre 1x/heure
-    # pour AROME : un cron toutes les 3h suffit (les runs GitHub Actions
-    # planifiés restent "best-effort", pas garantis à l'heure pile).
-    - cron: "40 7 * * *"
+    # Trois passages par jour : GitHub les lance souvent plusieurs heures en retard, et un passage qui tombe pendant que
+    # Météo-France publie ne trouve aucun run complet (22 et 23 déc. 2026). Un passage inutile s'arrête sans rien écraser.
+    - cron: "40 7,13,19 * * *"
 
 permissions:
   contents: write
